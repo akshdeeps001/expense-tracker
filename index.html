@@ -1,1 +1,290 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f3ef"><title>Pocket — your money, in focus</title><link rel="stylesheet" href="style.css"></head><body><div class="shell"><aside class="side"><a class="brand" href="#home"><span class="brandmark">p.</span> pocket<span class="branddot">.</span></a><div class="side-label">YOUR SPACE</div><nav><button class="nav active" data-view="home"><span>◉</span> Overview</button><button class="nav" data-view="activity"><span>▤</span> Activity</button><button class="nav" data-view="categories"><span>◫</span> Categories</button></nav><div class="side-bottom"><div class="sparkle">✳</div><b>Little spends.<br>Big picture.</b><p>A little clarity goes a long way.</p></div></aside><main><header><div class="mobilebrand">pocket<span>.</span></div><div class="topline"><span class="eyebrow">YOUR MONEY, YOUR WAY</span><div class="top-actions"><span class="today" id="today"></span><button id="themeToggle" class="theme-toggle" aria-label="Toggle dark mode">☾ Dark mode</button></div></div><div class="heading"><div><h1 id="pageTitle">Hey, Akshdeep Singh <span>✳</span></h1><p id="pageSubtitle">A little look at where your money goes.</p></div><button class="primary desktop-add" id="addBtn">＋ <span>Add expense</span></button></div></header><section id="homeView" class="view"><div class="overview-grid"><article class="hero"><div class="hero-top"><span>THIS MONTH'S SPENDING</span><span class="hero-icon">↗</span></div><div class="amount" id="total">₹0</div><div class="hero-note"><span class="dot"></span> <span id="countText">A fresh start for your money.</span></div><div class="hero-art"><span>✳</span><span>✦</span></div></article><article class="insight"><div class="card-head"><div><span class="eyebrow">THE BIG PICTURE</span><h2>Where it goes</h2></div><span class="round-icon">↗</span></div><div id="breakdown" class="breakdown"></div></article></div><div class="section-heading"><div><span class="eyebrow">YOUR YEAR AT A GLANCE</span><h2>Last 12 months</h2><p>See how your spending adds up over time.</p></div><strong id="yearTotal"></strong></div><div class="year-card" id="yearChart"></div><div class="section-heading"><div><span class="eyebrow">THE LITTLE DETAILS</span><h2>Recent activity</h2></div><button class="textbtn" data-go="activity">See all ↗</button></div><div id="recent" class="transactions"></div></section><section id="activityView" class="view hidden"><div class="toolbar"><input id="search" placeholder="Search expenses" aria-label="Search expenses"><select id="filter" aria-label="Filter by category"><option value="">All categories</option></select><button id="export" class="outline">↓ Export CSV</button><button id="backup" class="outline">↓ Backup</button><label class="outline import-btn">↑ Restore<input id="restore" type="file" accept="application/json" hidden></label></div><div id="allTransactions" class="transactions"></div></section><section id="categoriesView" class="view hidden"><div class="section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Your categories</h2><p>Organise your spending your way.</p></div><button class="primary" id="newCategory">＋ Add category</button></div><div id="categoryGrid" class="category-grid"></div></section><footer>Made for Akshdeep Singh’s money moments <span>✳</span></footer></main><button class="fab" id="mobileAdd" aria-label="Add expense">＋</button><div class="mobile-nav"><button data-view="home">◉<small>Home</small></button><button data-view="activity">▤<small>Activity</small></button><button data-view="categories">◫<small>Categories</small></button></div></div><dialog id="expenseDialog"><form id="expenseForm"><div class="modal-head"><div><span class="eyebrow">A LITTLE MONEY MOMENT</span><h2 id="formTitle">Add an expense</h2></div><button type="button" class="close" data-close="expenseDialog" aria-label="Close">×</button></div><label>What was it for?<input name="name" required maxlength="80" placeholder="e.g. Coffee with friends"></label><div class="formrow"><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><label>Date<input name="date" type="date" required></label></div><label>Category<select name="category" required></select></label><label>Note <span class="optional">optional</span><input name="note" maxlength="160" placeholder="Add a little context"></label><div class="photo-area"><div><b>Receipt or price photo</b><small>Keep the details close, if you like.</small></div><label class="photo-btn">⌁ Add photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label></div><div id="photoPreview"></div><button class="primary submit" type="submit">Save expense ↗</button></form></dialog><dialog id="categoryDialog"><form id="categoryForm"><div class="modal-head"><div><span class="eyebrow">YOUR MONEY, YOUR RULES</span><h2>New category</h2></div><button type="button" class="close" data-close="categoryDialog" aria-label="Close">×</button></div><label>Category name<input name="name" required maxlength="30" placeholder="e.g. Pets"></label><label>Pick an emoji<input name="emoji" maxlength="8" placeholder="🐾" value="✳"></label><button class="primary submit">Create category ↗</button></form></dialog><dialog id="detailDialog"><div id="detailContent"></div></dialog><div id="toast" role="status"></div><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f2ee" id="themeColor">
+  <meta name="description" content="Pocket — a calm, private expense tracker.">
+  <title>Pocket — your money, in focus</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist:wght@400..700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Apply theme before first paint to avoid a flash.
+    (function () {
+      var t = localStorage.getItem('pocket-theme') || 'system';
+      var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+    })();
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V8M6 14l6-6 6 6M4 4h16"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <aside class="side" aria-label="Main navigation">
+      <a class="brand" href="#home" data-view="home"><span class="brandmark">p</span><span class="brandword">pocket<i>.</i></span></a>
+      <nav class="side-nav">
+        <button class="nav" data-view="home"><svg class="ic"><use href="#i-home"/></svg><span>Overview</span></button>
+        <button class="nav" data-view="activity"><svg class="ic"><use href="#i-list"/></svg><span>Activity</span></button>
+        <button class="nav" data-view="categories"><svg class="ic"><use href="#i-grid"/></svg><span>Budgets</span></button>
+        <button class="nav" data-view="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></button>
+      </nav>
+      <div class="side-card" id="sideCard"></div>
+    </aside>
+
+    <main id="main">
+      <header class="top">
+        <div class="mobilebrand"><span class="brandmark">p</span><span>pocket<i>.</i></span></div>
+        <div class="top-meta"><span class="eyebrow" id="today"></span></div>
+        <div class="top-actions">
+          <button class="icon-btn" id="themeToggle" aria-label="Change theme" title="Theme"><svg class="ic"><use href="#i-sun"/></svg></button>
+          <button class="btn primary desktop-add" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg><span>Add expense</span><kbd>N</kbd></button>
+        </div>
+      </header>
+
+      <div class="page-head">
+        <h1 id="pageTitle">Overview</h1>
+        <p id="pageSubtitle"></p>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section id="homeView" class="view" aria-labelledby="pageTitle">
+        <div class="bento">
+          <article class="card hero">
+            <div class="hero-top">
+              <div class="month-switch">
+                <button class="icon-btn ghost" id="prevMonth" aria-label="Previous month"><svg class="ic"><use href="#i-left"/></svg></button>
+                <span id="monthLabel"></span>
+                <button class="icon-btn ghost" id="nextMonth" aria-label="Next month"><svg class="ic"><use href="#i-right"/></svg></button>
+              </div>
+              <span class="chip" id="deltaChip" hidden></span>
+            </div>
+            <div class="hero-body">
+              <div class="hero-figures">
+                <span class="eyebrow dark-ink">Spent this month</span>
+                <div class="amount" id="total">0</div>
+                <div class="budget-line" id="budgetLine"></div>
+                <div class="meter" id="budgetMeter" hidden><span></span></div>
+              </div>
+              <div class="hero-chart" id="paceChart" aria-hidden="true"></div>
+            </div>
+            <div class="hero-legend" id="paceLegend"></div>
+          </article>
+
+          <article class="card where">
+            <div class="card-head"><div><span class="eyebrow">The big picture</span><h2>Where it goes</h2></div></div>
+            <div id="breakdown" class="breakdown"></div>
+          </article>
+
+          <article class="card stats">
+            <div class="card-head"><div><span class="eyebrow">Little insights</span><h2>At a glance</h2></div></div>
+            <div class="stat-grid" id="stats"></div>
+          </article>
+
+          <article class="card upcoming">
+            <div class="card-head">
+              <div><span class="eyebrow">Every month</span><h2>Recurring</h2></div>
+              <button class="link" data-go="settings" data-anchor="recurringSection">Manage</button>
+            </div>
+            <div id="upcoming"></div>
+          </article>
+
+          <article class="card year">
+            <div class="card-head">
+              <div><span class="eyebrow">Your year at a glance</span><h2>Last 12 months</h2></div>
+              <strong class="big-num" id="yearTotal"></strong>
+            </div>
+            <div class="year-chart" id="yearChart"></div>
+          </article>
+
+          <article class="card recent">
+            <div class="card-head">
+              <div><span class="eyebrow">The little details</span><h2>Recent activity</h2></div>
+              <button class="link" data-go="activity">See all <svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+            <div id="recent" class="tx-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section id="activityView" class="view hidden">
+        <div class="toolbar">
+          <label class="search"><svg class="ic"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search expenses, notes, categories" aria-label="Search expenses"><kbd>/</kbd></label>
+          <div class="segmented" id="periodSeg" role="radiogroup" aria-label="Time period">
+            <button data-period="month" role="radio">This month</button>
+            <button data-period="last" role="radio">Last month</button>
+            <button data-period="90" role="radio">90 days</button>
+            <button data-period="all" role="radio">All</button>
+          </div>
+          <div class="filters">
+            <select id="filter" aria-label="Filter by category"><option value="">All categories</option></select>
+            <select id="methodFilter" aria-label="Filter by payment method"><option value="">Any method</option></select>
+            <select id="sort" aria-label="Sort expenses">
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+              <option value="high">Highest amount</option>
+              <option value="low">Lowest amount</option>
+            </select>
+            <button id="export" class="btn outline"><svg class="ic"><use href="#i-down"/></svg>CSV</button>
+          </div>
+        </div>
+        <div class="summary-bar" id="activitySummary"></div>
+        <div id="allTransactions"></div>
+      </section>
+
+      <!-- CATEGORIES & BUDGETS -->
+      <section id="categoriesView" class="view hidden">
+        <div class="section-head">
+          <p class="muted" id="catSummary"></p>
+          <button class="btn primary" id="newCategory"><svg class="ic"><use href="#i-plus"/></svg>New category</button>
+        </div>
+        <div id="categoryGrid" class="category-grid"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="settingsView" class="view hidden">
+        <div class="settings-grid">
+          <article class="card">
+            <div class="card-head"><div><span class="eyebrow">You</span><h2>Profile & budget</h2></div></div>
+            <form id="settingsForm" class="stack">
+              <label>Your name<input name="name" maxlength="40" placeholder="Your name"></label>
+              <div class="formrow">
+                <label>Currency
+                  <select name="currency">
+                    <option value="₹">₹ Rupee</option><option value="$">$ Dollar</option><option value="€">€ Euro</option><option value="£">£ Pound</option><option value="¥">¥ Yen</option><option value="AED ">AED Dirham</option>
+                  </select>
+                </label>
+                <label>Monthly budget<input name="budget" type="number" min="0" step="1" inputmode="decimal" placeholder="No budget"></label>
+              </div>
+              <button class="btn primary" type="submit">Save changes</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><div><span class="eyebrow">Look & feel</span><h2>Theme</h2></div></div>
+            <div class="segmented wide" id="themeSeg" role="radiogroup" aria-label="Theme">
+              <button data-theme="system" role="radio"><svg class="ic"><use href="#i-monitor"/></svg>System</button>
+              <button data-theme="light" role="radio"><svg class="ic"><use href="#i-sun"/></svg>Light</button>
+              <button data-theme="dark" role="radio"><svg class="ic"><use href="#i-moon"/></svg>Dark</button>
+            </div>
+            <div class="install" id="installBox" hidden>
+              <p class="muted">Install Pocket on this device for one-tap access, even offline.</p>
+              <button class="btn outline" id="installBtn">Install app</button>
+            </div>
+          </article>
+
+          <article class="card" id="recurringSection">
+            <div class="card-head"><div><span class="eyebrow">Set & forget</span><h2>Recurring expenses</h2></div></div>
+            <p class="muted small">Turn on “Repeat every month” when adding an expense. Pocket logs it automatically on the same day each month.</p>
+            <div id="recurringList"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><div><span class="eyebrow">Your data</span><h2>Backup & export</h2></div></div>
+            <p class="muted small">Everything stays on this device. Back up regularly — the JSON backup includes receipt photos.</p>
+            <div class="data-actions">
+              <button id="backup" class="btn outline"><svg class="ic"><use href="#i-down"/></svg>Download backup</button>
+              <label class="btn outline"><svg class="ic"><use href="#i-up"/></svg>Restore backup<input id="restore" type="file" accept="application/json,.json" hidden></label>
+              <button id="exportAll" class="btn outline"><svg class="ic"><use href="#i-down"/></svg>Export all as CSV</button>
+            </div>
+            <p class="muted small" id="storageInfo"></p>
+          </article>
+        </div>
+      </section>
+
+      <footer>Made for <span id="footName">your</span> money moments <i>✳</i></footer>
+    </main>
+
+    <nav class="tabbar" aria-label="Main navigation">
+      <button class="tab" data-view="home"><svg class="ic"><use href="#i-home"/></svg><small>Home</small></button>
+      <button class="tab" data-view="activity"><svg class="ic"><use href="#i-list"/></svg><small>Activity</small></button>
+      <button class="tab add" id="mobileAdd" aria-label="Add expense"><svg class="ic"><use href="#i-plus"/></svg></button>
+      <button class="tab" data-view="categories"><svg class="ic"><use href="#i-grid"/></svg><small>Budgets</small></button>
+      <button class="tab" data-view="settings"><svg class="ic"><use href="#i-settings"/></svg><small>Settings</small></button>
+    </nav>
+  </div>
+
+  <!-- Expense sheet -->
+  <dialog id="expenseDialog" class="sheet">
+    <form id="expenseForm">
+      <div class="grabber"></div>
+      <div class="modal-head">
+        <div><span class="eyebrow">A little money moment</span><h2 id="formTitle">Add an expense</h2></div>
+        <button type="button" class="icon-btn" data-close="expenseDialog" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <label class="amount-field"><span class="sr">Amount</span><span class="cur" id="formCurrency">₹</span><input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0"></label>
+      <label>What was it for?<input name="name" required maxlength="80" placeholder="e.g. Coffee with friends" autocomplete="off" list="nameSuggestions"></label>
+      <datalist id="nameSuggestions"></datalist>
+      <fieldset><legend>Category</legend><div class="chips" id="catChips"></div></fieldset>
+      <div class="formrow">
+        <label>Date<input name="date" type="date" required></label>
+        <fieldset><legend>Paid with</legend><div class="chips compact" id="methodChips"></div></fieldset>
+      </div>
+      <label>Note <span class="optional">optional</span><input name="note" maxlength="160" placeholder="Add a little context"></label>
+      <div class="photo-area">
+        <div><b>Receipt photo</b><small>Keep the details close, if you like.</small></div>
+        <label class="btn soft"><svg class="ic"><use href="#i-camera"/></svg>Add photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
+      </div>
+      <div id="photoPreview"></div>
+      <label class="switch" id="repeatRow"><input type="checkbox" name="repeat"><span class="track"></span><span><b>Repeat every month</b><small>Auto-log rent, subscriptions and bills</small></span></label>
+      <button class="btn primary submit" type="submit">Save expense</button>
+    </form>
+  </dialog>
+
+  <!-- Category sheet -->
+  <dialog id="categoryDialog" class="sheet">
+    <form id="categoryForm">
+      <div class="grabber"></div>
+      <div class="modal-head">
+        <div><span class="eyebrow">Your money, your rules</span><h2 id="catFormTitle">New category</h2></div>
+        <button type="button" class="icon-btn" data-close="categoryDialog" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="formrow emoji-row">
+        <label>Emoji<input name="emoji" maxlength="8" placeholder="🐾" class="emoji-input"></label>
+        <label>Name<input name="name" required maxlength="30" placeholder="e.g. Pets"></label>
+      </div>
+      <fieldset><legend>Colour</legend><div class="swatches" id="swatches"></div></fieldset>
+      <label>Monthly budget <span class="optional">optional</span><input name="budget" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit"></label>
+      <div class="detail-actions">
+        <button type="button" class="btn outline danger" id="deleteCategory"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+        <button class="btn primary" type="submit">Save category</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog" class="sheet"><div id="detailContent"></div></dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

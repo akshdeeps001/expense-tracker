@@ -1,20 +1,27 @@
 # Pocket for Akshdeep Singh
 
-A personal expense tracker with custom categories, receipt photos, a rolling 12-month overview, dark mode, CSV export and full JSON backup/restore.
+A calm, private expense tracker that runs entirely in your browser.
+
+## Features
+
+- **Overview** — browse any month, see spending vs. last month, a day-by-day spending curve against your budget pace, a category donut, and quick insights (daily average, biggest spend, no-spend days, favourite payment method).
+- **Budgets** — an overall monthly budget plus optional per-category budgets, with progress meters and "safe to spend per day".
+- **Recurring expenses** — tick "Repeat every month" when adding rent, subscriptions or bills and Pocket logs them automatically each month.
+- **Activity** — search, filter by period/category/payment method, sort, grouped by day with daily totals, CSV export of what you see.
+- **Expenses** — amount-first entry, category and payment-method chips, name suggestions, receipt photos, duplicate ("Again"), undo after delete.
+- **Categories** — create, rename, re-emoji, re-colour and budget them.
+- **Settings** — your name, currency, light/dark/system theme, recurring list, backup/restore and CSV export.
+- **Installable & offline** — add Pocket to your home screen; it works without a connection.
+- Keyboard: `N` add expense · `/` search · `←` `→` change month.
 
 ## Run locally
 
-Open `index.html` in a modern browser or serve this folder with any static web server. A secure HTTPS address is recommended on phones for camera access.
+Serve this folder with any static web server (e.g. `npx serve .`) and open it in a modern browser. A secure HTTPS address is recommended on phones for camera access and installing the app.
 
 ## Deploy to Vercel
 
-1. Upload this folder to a GitHub repository.
-2. In Vercel, choose Add New → Project and import the repository.
-3. Select **Other** as the framework preset. Leave the build command empty and deploy the repository root.
-4. Open the resulting HTTPS URL on your phone or computer.
-
-No dependencies, build step, API keys or database configuration are needed.
+The repository root is a static site: framework preset **Other**, no build command. Pushes to `main` deploy automatically.
 
 ## Your data
 
-Expenses, categories and receipt photos are stored in IndexedDB in the browser on the device where you enter them. Entries are not automatically deleted after a year; the overview shows the latest 12 calendar months. Browser storage has device-dependent limits and can be cleared by the browser or user. It does not sync across devices or deployments. Use **Activity → Backup** regularly to save a JSON file with photos; **Restore** replaces current local data with the selected backup. CSV export contains expense details but not photos. Moving to a new URL, device or browser requires restoring a backup. Photo attachment uses the device camera/file picker; amounts are entered manually.
+Expenses, categories, budgets and receipt photos are stored in IndexedDB on the device where you enter them. Nothing is sent to a server and nothing syncs across devices or browsers. Use **Settings → Download backup** regularly to save a JSON file with photos; **Restore backup** replaces the data on the current device (backups from the older version of Pocket still restore). CSV export contains expense details but not photos.
