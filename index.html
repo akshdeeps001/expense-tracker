@@ -85,6 +85,7 @@
           <span class="quick-guess" id="quickGuess" aria-live="polite"></span>
           <button class="btn primary" type="submit"><span>Add</span><kbd>↵</kbd></button>
         </form>
+        <div class="demo-banner" id="demoBanner" hidden></div>
         <div class="alert-strip" id="alertStrip" role="status" aria-live="polite"></div>
         <div class="bento">
           <article class="card hero">
@@ -104,7 +105,7 @@
                 <div class="meter" id="budgetMeter" hidden><span></span></div>
                 <div class="forecast" id="forecast" hidden></div>
               </div>
-              <div class="hero-chart" id="paceChart" aria-hidden="true"></div>
+              <div class="hero-chart" id="paceChart" aria-label="Spending this month, day by day. Drag to see any day." role="img"></div>
             </div>
             <div class="hero-legend" id="paceLegend"></div>
           </article>
@@ -148,7 +149,9 @@
               <div><span class="eyebrow">Your year at a glance</span><h2>Last 12 months</h2></div>
               <strong class="big-num" id="yearTotal"></strong>
             </div>
+            <div class="chips year-filter" id="yearFilter" aria-label="Show one category"></div>
             <div class="year-chart" id="yearChart"></div>
+            <p class="year-detail" id="yearDetail"></p>
             <div class="year-legend" id="yearLegend"></div>
           </article>
 

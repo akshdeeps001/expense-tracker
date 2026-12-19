@@ -596,3 +596,53 @@ footer i { color: var(--accent); font-style: normal; display: inline-block; anim
 
 /* settings */
 .field-label { display: block; font-size: var(--fs-sm); font-weight: 600; margin: 16px 0 8px; }
+
+
+/* ============ Sample data banner ============ */
+.demo-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: var(--gap); padding: 14px 16px; border-radius: 20px; background: var(--accent-soft); font-size: var(--fs-sm); line-height: 1.5; }
+.demo-banner span { flex: 1 1 260px; }
+.demo-banner.on { background: var(--ink); color: var(--bg); }
+.demo-banner.on .btn.primary { background: var(--hero); color: #17171a; }
+
+/* ============ Interactive charts ============ */
+.hero-chart { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.scrub { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid rgb(23 23 26 / .55); pointer-events: none; transition: left .12s var(--ease); }
+.scrub i { position: absolute; left: -7px; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 50%; background: #17171a; box-shadow: 0 0 0 4px var(--hero); transition: top .12s var(--ease); }
+.scrub b { position: absolute; top: -6px; left: 10px; min-width: 120px; padding: 8px 10px; border-radius: 12px; background: #17171a; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap; box-shadow: 0 10px 24px -10px rgb(0 0 0 / .5); animation: pop .3s var(--spring); }
+.scrub b small { display: block; font-weight: 500; opacity: .75; }
+.scrub.flip b { left: auto; right: 10px; }
+.hero-legend .hint { margin-left: auto; opacity: .7; }
+@media (hover: none) { .hero-legend .hint::before { content: '👆 '; } }
+
+.donut circle[data-donut] { cursor: pointer; transition: stroke-dasharray 1s var(--ease), stroke-dashoffset 1s var(--ease), opacity .3s, stroke-width .3s var(--spring); }
+.donut circle.dim { opacity: .22; }
+.donut circle.sel { stroke-width: 18; }
+.donut .center small.strong { color: var(--ink); font-weight: 700; margin-top: 2px; }
+button.legend-row { width: 100%; text-align: left; padding: 4px 6px; margin: -4px -6px; border-radius: 10px; transition: background-color .2s, opacity .3s; width: calc(100% + 12px); }
+button.legend-row:hover { background: var(--surface-2); }
+.legend-row.sel { background: var(--surface-2); font-weight: 700; }
+.legend-row.dim { opacity: .45; }
+
+.cal-d.sel { box-shadow: 0 0 0 2.5px var(--ink); transform: scale(1.08); }
+.pop .cal-d { animation: cell-in .45s var(--spring) both; animation-delay: calc(var(--i) * 14ms); }
+@keyframes cell-in { from { opacity: 0; transform: scale(.6); } }
+.cal-panel { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); animation: rise .35s var(--ease); font-size: var(--fs-sm); }
+.cal-panel-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.cal-item { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.cal-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-item b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-panel .link { margin-top: 6px; }
+
+.year-filter { margin: -6px 0 12px; }
+.year-filter:empty { display: none; }
+.year-detail { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+.year-detail b { color: var(--ink); }
+.month-col { transition: background-color .2s, transform .3s var(--spring); }
+.month-col:active { transform: scale(.94); }
+
+/* Phones: charts first */
+@container main (max-width: 760px) {
+  .hero { order: 1; } .where { order: 2; } .year { order: 3; } .calendar { order: 4; }
+  .limits { order: 5; } .stats { order: 6; } .upcoming { order: 7; } .recent { order: 8; }
+  .hero-legend .hint { margin-left: 0; width: 100%; }
+}
