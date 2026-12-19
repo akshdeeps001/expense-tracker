@@ -56,6 +56,7 @@
         <button class="nav" data-view="home"><svg class="ic"><use href="#i-home"/></svg><span>Overview</span></button>
         <button class="nav" data-view="activity"><svg class="ic"><use href="#i-list"/></svg><span>Activity</span></button>
         <button class="nav" data-view="categories"><svg class="ic"><use href="#i-grid"/></svg><span>Budgets</span></button>
+        <button class="nav" data-view="subs"><svg class="ic"><use href="#i-repeat"/></svg><span>Subscriptions</span></button>
         <button class="nav" data-view="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></button>
       </nav>
       <div class="side-card" id="sideCard"></div>
@@ -118,6 +119,19 @@
             <div id="limits"></div>
           </article>
 
+          <article class="card bars-card">
+            <div class="card-head">
+              <div><span class="eyebrow" id="barsEyebrow">This month vs last</span><h2>Spending in bars</h2></div>
+            </div>
+            <div class="segmented" id="barsSeg" role="radiogroup" aria-label="Group bars by">
+              <button data-bars="cat" role="radio">Categories</button>
+              <button data-bars="week" role="radio">Weeks</button>
+              <button data-bars="weekday" role="radio">Weekdays</button>
+            </div>
+            <div class="bars" id="bars"></div>
+            <p class="bars-detail" id="barsDetail"></p>
+          </article>
+
           <article class="card where">
             <div class="card-head"><div><span class="eyebrow">The big picture</span><h2>Where it goes</h2></div></div>
             <div id="breakdown" class="breakdown"></div>
@@ -138,8 +152,8 @@
 
           <article class="card upcoming">
             <div class="card-head">
-              <div><span class="eyebrow">Every month</span><h2>Recurring</h2></div>
-              <button class="link" data-go="settings" data-anchor="recurringSection">Manage</button>
+              <div><span class="eyebrow">Renewals</span><h2>Subscriptions</h2></div>
+              <button class="link" data-go="subs">See all <svg class="ic"><use href="#i-arrow"/></svg></button>
             </div>
             <div id="upcoming"></div>
           </article>
@@ -202,6 +216,16 @@
         <div class="suggest" id="catSuggest"></div>
       </section>
 
+      <!-- SUBSCRIPTIONS -->
+      <section id="subsView" class="view hidden">
+        <div class="sub-summary" id="subSummary"></div>
+        <div class="section-head">
+          <p class="muted" id="subNote">Add each subscription once. Pocket logs it as an expense on its renewal day and reminds you before it renews.</p>
+          <button class="btn primary" data-add-sub="1"><svg class="ic"><use href="#i-plus"/></svg>Add subscription</button>
+        </div>
+        <div id="subList" class="sub-list"></div>
+      </section>
+
       <!-- SETTINGS -->
       <section id="settingsView" class="view hidden">
         <div class="settings-grid">
@@ -247,9 +271,9 @@
           </article>
 
           <article class="card" id="recurringSection">
-            <div class="card-head"><div><span class="eyebrow">Set & forget</span><h2>Recurring expenses</h2></div></div>
-            <p class="muted small">Turn on “Repeat every month” when adding an expense. Pocket logs it automatically on the same day each month.</p>
-            <div id="recurringList"></div>
+            <div class="card-head"><div><span class="eyebrow">Set & forget</span><h2>Subscriptions & bills</h2></div></div>
+            <p class="muted small" id="recurringList"></p>
+            <button class="btn outline" data-go="subs" style="margin-top:14px"><svg class="ic"><use href="#i-repeat"/></svg>Open Subscriptions</button>
           </article>
 
           <article class="card">
@@ -321,6 +345,35 @@
       <div class="detail-actions">
         <button type="button" class="btn outline danger" id="deleteCategory"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
         <button class="btn primary" type="submit">Save category</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Subscription sheet -->
+  <dialog id="subDialog" class="sheet">
+    <form id="subForm">
+      <div class="grabber"></div>
+      <div class="modal-head">
+        <div><span class="eyebrow">Set it once</span><h2 id="subFormTitle">Add a subscription</h2></div>
+        <button type="button" class="icon-btn" data-close="subDialog" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="chips" id="subPicks" aria-label="Common subscriptions"></div>
+      <label>Name<input name="name" required maxlength="60" placeholder="e.g. Netflix" autocomplete="off"></label>
+      <div class="formrow">
+        <label>Amount<input name="amount" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="0"></label>
+        <label>Next renewal<input name="next" type="date" required></label>
+      </div>
+      <fieldset><legend>Renews</legend><div class="chips compact" id="cycleChips"></div></fieldset>
+      <fieldset><legend>Category</legend><div class="chips" id="subCatChips"></div></fieldset>
+      <fieldset><legend>Paid with</legend><div class="chips compact" id="subMethodChips"></div></fieldset>
+      <label>Remind me
+        <select name="remind">
+          <option value="0">Don't remind me</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="7">1 week before</option>
+        </select>
+      </label>
+      <div class="detail-actions">
+        <button type="button" class="btn outline danger" id="stopSub"><svg class="ic"><use href="#i-trash"/></svg>Stop</button>
+        <button class="btn primary" type="submit">Save subscription</button>
       </div>
     </form>
   </dialog>

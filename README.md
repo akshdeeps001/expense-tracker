@@ -8,7 +8,8 @@ A calm, private expense tracker that runs entirely in your browser.
 - **Spending alerts** — a heads-up strip on the Overview and a toast when a budget reaches your warning level (70, 80 or 90%) and again when you cross it, plus a "Budget check" card with each limit, the warning mark and an even-pace marker for today. Optional phone notifications from Settings (needs HTTPS; on iPhone, add Pocket to the Home Screen first).
 - **Overview** — browse any month, see spending vs. last month, a day-by-day spending curve against your budget pace, a month-end forecast, a category donut, a spending calendar (tap a day to see it), a 12-month chart split by category, and quick insights (daily average, biggest spend, no-spend days, favourite payment method).
 - **Budgets** — an overall monthly budget plus optional per-category budgets, with progress meters and "safe to spend per day".
-- **Recurring expenses** — tick "Repeat every month" when adding rent, subscriptions or bills and Pocket logs them automatically each month.
+- **Subscriptions** — add Netflix, Spotify, a phone recharge or rent once, with its amount, cycle (monthly, every 3 months, yearly) and next renewal date. Pocket logs each renewal as an expense on its day, shows the monthly and yearly total, and reminds you 1 to 7 days before. "Repeat every month" on an expense still works and shows up here.
+- **Bar chart** — this month against last month by category, week of the month or weekday; tap a bar for the numbers.
 - **Activity** — search, filter by period/category/payment method, sort, grouped by day with daily totals, CSV export of what you see.
 - **Expenses** — amount-first entry, category and payment-method chips, name suggestions, receipt photos, duplicate ("Again"), undo after delete.
 - **Categories** — create, rename, re-emoji, re-colour and budget them, or add ready-made ones (Rent, Subscriptions, Education, Travel, Fuel…) in one tap.
