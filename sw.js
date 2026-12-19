@@ -1,6 +1,6 @@
 // Pocket service worker: network-first for the app shell, so new deploys show up
 // immediately when online, with a cached copy for offline use.
-const CACHE = 'pocket-v2';
+const CACHE = 'pocket-v3';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
@@ -24,4 +24,13 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('/') : Response.error())))
   );
+});
+
+// Budget alerts: tapping one opens (or focuses) Pocket.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const open = list.find(c => new URL(c.url).origin === location.origin);
+    return open ? open.focus() : self.clients.openWindow('/#home');
+  }));
 });

@@ -12,7 +12,27 @@ const PALETTE = ['#e6ddff', '#ffe8d3', '#ddf1df', '#fce1e7', '#e0efff', '#fff2c9
 const METHODS = [['upi', 'UPI', '⚡'], ['card', 'Card', '💳'], ['cash', 'Cash', '💵'], ['other', 'Other', '•']];
 const DEFAULT_CATS = [['Food & drinks', '🍔'], ['Shopping', '🛍️'], ['Transport', '🚕'], ['Bills', '⚡'], ['Fun', '🎟️'], ['Health', '💊'], ['Groceries', '🥑'], ['Other', '✳️']]
   .map((x, i) => ({ id: 'c' + i, name: x[0], emoji: x[1], color: PALETTE[i] }));
-const DEFAULT_SETTINGS = { name: 'Akshdeep Singh', currency: '₹', budget: 0 };
+const DEFAULT_SETTINGS = { name: 'Akshdeep Singh', currency: '₹', budget: 0, alertAt: 80, notify: false };
+// Ready-made categories offered on the Budgets page.
+const SUGGESTED_CATS = [['Rent', '🏠'], ['Subscriptions', '📺'], ['Education', '📚'], ['Travel', '✈️'], ['Fuel', '⛽'], ['Personal care', '💇'], ['Gifts', '🎁'], ['Family', '👪'], ['Investments', '📈'], ['Pets', '🐾']];
+// Words in an expense name that point to a category, matched against category names.
+// The first category name in each list that exists in the user's categories wins.
+const KEYWORDS = [
+  [['Groceries'], /\b(blinkit|zepto|instamart|bigbasket|big basket|dmart|d-mart|jiomart|grofers|kirana|grocer\w*|vegetables?|sabzi|fruits?|milk|dairy|reliance fresh|more supermarket|spencers?)\b/i],
+  [['Food & drinks', 'Food'], /\b(swiggy|zomato|domino'?s|pizza|kfc|mcdonald'?s|burger|subway|starbucks|cafe|café|coffee|chai|tea|restaurant|dhaba|canteen|mess|lunch|dinner|breakfast|snacks?|juice|bakery|haldiram'?s|biryani|momos?|eatsure|food)\b/i],
+  [['Fuel', 'Transport'], /\b(petrol|diesel|fuel|indian ?oil|iocl|hpcl|bpcl|hp petrol|shell)\b/i],
+  [['Transport'], /\b(uber|ola|rapido|auto|rickshaw|cab|taxi|metro|bus|train|irctc|railways?|redbus|fastag|toll|parking|blablacar|namma yatri)\b/i],
+  [['Travel', 'Transport'], /\b(makemytrip|goibibo|cleartrip|ixigo|indigo|air ?india|vistara|spicejet|akasa|flight|hotel|oyo|airbnb|trip)\b/i],
+  [['Subscriptions', 'Fun'], /\b(netflix|spotify|hotstar|disney|prime video|youtube premium|jiocinema|sonyliv|zee5|apple music|icloud|google one|chatgpt|claude|github|notion|subscription)\b/i],
+  [['Fun'], /\b(bookmyshow|pvr|inox|movie|cinema|concert|steam|playstation|xbox|game|gaming|bowling|party|club|pub)\b/i],
+  [['Bills'], /\b(airtel|jio|vodafone|\bvi\b|bsnl|recharge|postpaid|prepaid|broadband|wifi|wi-fi|electricity|pspcl|bses|tata power|adani|water bill|gas|lpg|indane|bharat gas|dth|tata play|insurance|emi|bill)\b/i],
+  [['Rent'], /\b(rent|pg|hostel|landlord|maintenance)\b/i],
+  [['Health'], /\b(pharmacy|chemist|medical|medicines?|apollo|medplus|1mg|pharmeasy|netmeds|hospital|clinic|doctor|dentist|lab|diagnostics?|gym|cult\.?fit)\b/i],
+  [['Education'], /\b(books?|udemy|coursera|course|tuition|fees|college|school|exam|stationery|xerox|printout)\b/i],
+  [['Personal care'], /\b(salon|haircut|barber|spa|nykaa|grooming|cosmetics)\b/i],
+  [['Shopping'], /\b(amazon|flipkart|myntra|ajio|meesho|snapdeal|croma|reliance digital|decathlon|ikea|lenskart|clothes|shoes|shopping|mall)\b/i],
+  [['Gifts'], /\b(gift|birthday|anniversary)\b/i]
+];
 
 const pad = n => String(n).padStart(2, '0');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
@@ -22,6 +42,7 @@ let view = 'home';
 let booted = false;      // no view transitions until first data load
 let viewMonth = monthKey(new Date());
 let period = 'all';
+let dayFilter = '';      // yyyy-mm-dd picked on the spending calendar
 let editing = null;       // expense id being edited
 let editingCat = null;    // category id being edited
 let photoData = '';
@@ -37,6 +58,7 @@ function normalize(s) {
     categories: Array.isArray(s.categories) && s.categories.length ? s.categories : structuredClone(DEFAULT_CATS),
     expenses: Array.isArray(s.expenses) ? s.expenses : [],
     recurring: Array.isArray(s.recurring) ? s.recurring : [],
+    alertLog: s.alertLog && typeof s.alertLog === 'object' && !Array.isArray(s.alertLog) ? s.alertLog : {},
     settings: { ...DEFAULT_SETTINGS, ...(s.settings || {}) }
   };
 }
@@ -67,6 +89,42 @@ const inMonth = k => state.expenses.filter(e => e.date.startsWith(k));
 const cat = id => state.categories.find(c => c.id === id) || { id: '', name: 'Other', emoji: '✳️', color: '#eeeeee' };
 const method = id => METHODS.find(m => m[0] === id);
 const icon = (name, cls = 'ic') => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
+
+/* ---------- auto-categorise ---------- */
+// 1) the category last used for the same name, 2) keyword rules, 3) "Other".
+function guessCategory(name) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return null;
+  const past = sortExpenses(state.expenses, 'new').find(x => x.name.toLowerCase() === n && state.categories.some(c => c.id === x.category));
+  if (past) return past.category;
+  const byName = label => state.categories.find(c => c.name.toLowerCase() === label.toLowerCase());
+  for (const [labels, re] of KEYWORDS) {
+    if (!re.test(n)) continue;
+    for (const l of labels) { const c = byName(l); if (c) return c.id; }
+  }
+  return null;
+}
+const fallbackCategory = () => (state.categories.find(c => c.name.toLowerCase() === 'other') || state.categories[0])?.id;
+
+// "swiggy 320", "uber 180 yesterday", "₹1,250 shoes card" → expense fields.
+function parseQuick(text) {
+  let t = ' ' + String(text || '').replace(/\s+/g, ' ') + ' ';
+  const re = /(?<=\s)(?:₹|rs\.?|inr)?\s?(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(?:₹|rs\.?|rupees?|inr|\/-)?(?=\s)/gi;
+  const all = [...t.matchAll(re)];
+  if (!all.length) return null;
+  const m = all.at(-1);
+  const amount = Number(m[1].replace(/,/g, ''));
+  t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length);
+  let date = today();
+  if (/\b(yesterday|kal)\b/i.test(t)) { const d = new Date(); d.setDate(d.getDate() - 1); date = ymd(d); }
+  t = t.replace(/\b(yesterday|today|aaj|kal)\b/ig, ' ');
+  let methodId = '';
+  const mm = /\b(upi|gpay|phonepe|paytm|card|credit card|debit card|cash)\b/i.exec(t);
+  if (mm) { const w = mm[1].toLowerCase(); methodId = w === 'cash' ? 'cash' : /card/.test(w) ? 'card' : 'upi'; t = t.replace(mm[0], ' '); }
+  t = t.replace(/\b(for|on|at|via|by|paid|spent)\b/ig, ' ').replace(/\s+/g, ' ').trim();
+  const name = t ? t[0].toUpperCase() + t.slice(1) : '';
+  return amount > 0 ? { amount, name, date, method: methodId } : null;
+}
 
 // Pastel category colour → stronger colour for charts.
 function vivid(hex) {
@@ -169,7 +227,55 @@ async function runRecurring() {
       m = shiftMonth(m, 1);
     }
   }
-  if (added && await save()) toast(`Logged ${added} recurring expense${added > 1 ? 's' : ''}`);
+  return added && await save() ? `Logged ${added} recurring expense${added > 1 ? 's' : ''}` : '';
+}
+
+/* ---------- budget alerts ---------- */
+const alertAt = () => Math.min(100, Math.max(50, Number(state.settings.alertAt) || 80));
+// One entry per limit (monthly budget + each category budget) for month k.
+function budgetAlerts(k = monthKey(new Date())) {
+  const at = alertAt() / 100, items = inMonth(k);
+  const isNow = k === monthKey(new Date()), dim = daysIn(k), dayNow = isNow ? new Date().getDate() : dim;
+  const list = [];
+  const add = (scope, name, emoji, color, spent, limit) => {
+    if (!(limit > 0)) return;
+    const pct = spent / limit;
+    const projected = isNow && dayNow >= 5 ? spent / dayNow * dim : spent;
+    const level = pct > 1 ? 'over' : pct >= at ? 'near' : isNow && spent > 0 && projected > limit * 1.05 ? 'pace' : '';
+    list.push({ scope, name, emoji, color, spent, limit, pct, projected, level, daysLeft: dim - dayNow });
+  };
+  add('total', 'Monthly budget', '✳', '', sum(items), Number(state.settings.budget) || 0);
+  state.categories.forEach(c => add(c.id, c.name, c.emoji, c.color, sum(items.filter(e => e.category === c.id)), Number(c.budget) || 0));
+  return list;
+}
+const LEVEL_RANK = { over: 3, near: 2, pace: 1, '': 0 };
+function alertTitle(a) {
+  const total = a.scope === 'total';
+  if (a.level === 'over') return total ? `You're ${money(a.spent - a.limit, { round: true })} over your monthly budget` : `${a.name} is ${money(a.spent - a.limit, { round: true })} over its limit`;
+  if (a.level === 'near') return total ? `You've used ${Math.round(a.pct * 100)}% of your monthly budget` : `${a.name} is at ${Math.round(a.pct * 100)}% of its limit`;
+  return total ? 'At this pace you’ll cross your monthly budget' : `${a.name} is on pace to cross its limit`;
+}
+// Warn once per limit and level each month. Returns a short line for the caller's toast.
+async function checkAlerts() {
+  const k = monthKey(new Date()), log = state.alertLog;
+  const fresh = budgetAlerts(k).filter(a => (a.level === 'near' || a.level === 'over') && !log[`${k}:${a.scope}:${a.level}`]);
+  if (!fresh.length) return '';
+  fresh.forEach(a => { log[`${k}:${a.scope}:${a.level}`] = Date.now(); if (a.level === 'over') log[`${k}:${a.scope}:near`] ||= Date.now(); });
+  const keep = shiftMonth(k, -1);
+  Object.keys(log).forEach(key => { if (key.slice(0, 7) < keep) delete log[key]; });
+  await save();
+  fresh.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || b.pct - a.pct);
+  if (state.settings.notify) notify(fresh);
+  return 'Heads up: ' + alertTitle(fresh[0]) + (fresh.length > 1 ? ` (+${fresh.length - 1} more)` : '');
+}
+async function notify(list) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const title = list[0].level === 'over' ? 'Pocket: over your limit' : 'Pocket: close to your limit';
+  const opts = { body: list.map(alertTitle).join('\n'), icon: '/icon.svg', badge: '/icon.svg', tag: 'pocket-alert', data: { url: '/#home' } };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
+  } catch { /* notifications are best-effort */ }
 }
 function nextDue(r) {
   const m = shiftMonth(r.lastLogged, 1);
@@ -195,7 +301,7 @@ function renderSideCard() {
   const pct = b ? Math.min(100, spent / b * 100) : 0;
   $('#sideCard').innerHTML = `<span class="eyebrow">${esc(monthName(k, { month: 'long' }))}</span><b>${money(spent, { round: true })}</b>
     <span class="muted">${b ? `${Math.round(spent / b * 100)}% of ${money(b, { round: true })} budget` : 'spent so far'}</span>
-    ${b ? `<div class="meter ${spent > b ? 'over' : pct > 85 ? 'warn' : ''}"><span style="width:${pct}%"></span></div>` : ''}`;
+    ${b ? `<div class="meter ${spent > b ? 'over' : pct >= alertAt() ? 'warn' : ''}"><span style="width:${pct}%"></span></div>` : ''}`;
 }
 
 function renderHome(opts) {
@@ -238,8 +344,21 @@ function renderHome(opts) {
       : 'A fresh page. Add your first expense to start the story.';
   }
 
+  // month-end forecast
+  const fc = $('#forecast');
+  if (isNow && dayNow >= 5 && total > 0 && dayNow < dim) {
+    const proj = total / dayNow * dim, end = fmtDate(`${k}-${pad(dim)}`, { day: 'numeric', month: 'short' });
+    const over = budget && proj > budget;
+    fc.hidden = false;
+    fc.className = 'forecast' + (over ? ' bad' : '');
+    fc.innerHTML = `At this pace: about <b>${money(proj, { round: true })}</b> by ${end}${budget ? (over ? `, ${money(proj - budget, { round: true })} over budget` : ', inside your budget') : ''}`;
+  } else fc.hidden = true;
+
+  renderAlertStrip(k);
+  renderLimits();
   renderPace(k, items, dim, dayNow, budget, inMonth(pk));
   renderBreakdown(items, total);
+  renderCalendar(k, items, isNow ? today() : '');
   renderStats(k, items, total, dayNow, isNow);
   renderUpcoming();
   renderYear();
@@ -248,6 +367,64 @@ function renderHome(opts) {
   const box = $('#recent');
   box.innerHTML = recent.length ? recent.map(row).join('') : empty('Nothing here yet', 'Your money story starts with one little entry.');
   box.classList.toggle('stagger', !!opts.animate);
+}
+
+function renderAlertStrip(k) {
+  const box = $('#alertStrip');
+  const list = k === monthKey(new Date()) ? budgetAlerts(k).filter(a => a.level).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || b.pct - a.pct) : [];
+  box.hidden = !list.length;
+  box.innerHTML = list.slice(0, 4).map((a, i) => {
+    const left = a.limit - a.spent;
+    const sub = a.level === 'over' ? `${money(a.spent, { round: true })} spent of ${money(a.limit, { round: true })}`
+      : a.level === 'near' ? `${money(left, { round: true })} left${a.daysLeft ? ` for ${a.daysLeft} day${a.daysLeft > 1 ? 's' : ''}, about ${money(left / a.daysLeft, { round: true })}/day` : ''}`
+      : `Heading for about ${money(a.projected, { round: true })} against ${money(a.limit, { round: true })}`;
+    return `<button class="alert lv-${a.level}" data-go="categories" style="--i:${i};--p:${Math.min(100, a.pct * 100)}">
+      <span class="ring"><span>${esc(a.emoji)}</span></span>
+      <span class="alert-text"><b>${esc(alertTitle(a))}</b><small>${sub}</small></span></button>`;
+  }).join('') + (list.length > 4 ? `<span class="alert-more">+${list.length - 4} more in Budgets</span>` : '');
+}
+
+function renderLimits() {
+  const k = monthKey(new Date()), list = budgetAlerts(k);
+  const box = $('#limits');
+  if (!list.length) {
+    box.innerHTML = `<p class="empty-small">Give your month a budget, or put a limit on any category. Pocket warns you at ${alertAt()}% and again if you cross it.</p>
+      <button class="btn outline limits-cta" data-go="categories">${icon('plus')}Set a limit</button>`;
+    return;
+  }
+  const dayPct = new Date().getDate() / daysIn(k) * 100;
+  list.sort((a, b) => (b.scope === 'total') - (a.scope === 'total') || b.pct - a.pct);
+  box.innerHTML = `<div class="limit-list">${list.slice(0, 6).map(a => {
+    const pct = Math.round(a.pct * 100), left = a.limit - a.spent;
+    const color = a.scope === 'total' ? 'var(--ink)' : vivid(a.color);
+    return `<div class="limit lv-${a.level}">
+      <div class="limit-top"><span>${esc(a.emoji)} ${esc(a.scope === 'total' ? 'Whole month' : a.name)}</span><b>${pct}%</b></div>
+      <div class="limit-bar" style="--c:${color}"><span data-w="${Math.min(100, pct)}"></span><i class="at" style="left:${alertAt()}%" title="Warning at ${alertAt()}%"></i><i class="now" style="left:${dayPct}%" title="Where you'd be at an even pace today"></i></div>
+      <small>${left >= 0 ? `${money(left, { round: true })} left of ${money(a.limit, { round: true })}` : `${money(-left, { round: true })} over ${money(a.limit, { round: true })}`}</small>
+    </div>`;
+  }).join('')}</div>
+  <p class="limit-key"><i class="at"></i>warning at ${alertAt()}% <i class="now"></i>even pace for today</p>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => box.querySelectorAll('.limit-bar span').forEach(s => s.style.width = s.dataset.w + '%')));
+}
+
+function renderCalendar(k, items, todayStr) {
+  const dim = daysIn(k), lead = (keyToDate(k).getDay() + 6) % 7; // Monday first
+  const daily = Array(dim).fill(0);
+  items.forEach(e => { daily[Number(e.date.slice(8)) - 1] += Number(e.amount); });
+  const vals = daily.filter(v => v > 0).sort((a, b) => a - b);
+  const q = p => vals[Math.floor((vals.length - 1) * p)];
+  const cuts = vals.length ? [q(.25), q(.5), q(.8)] : [];
+  const lvl = v => !v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4;
+  const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="cal-h">${d}</span>`).join('');
+  const blanks = '<span></span>'.repeat(lead);
+  const cells = daily.map((v, i) => {
+    const d = `${k}-${pad(i + 1)}`, future = todayStr && d > todayStr;
+    const label = `${fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}: ${v ? money(v, { round: true }) : 'no spending'}`;
+    return `<button class="cal-d lv${lvl(v)}${d === todayStr ? ' today' : ''}" ${future ? 'disabled' : `data-day="${d}"`} title="${label}" aria-label="${label}">${i + 1}</button>`;
+  }).join('');
+  const weekend = daily.reduce((a, v, i) => { const wd = (lead + i) % 7; return wd >= 5 ? a + v : a; }, 0), tot = sum(items);
+  $('#calendar').innerHTML = `<div class="cal">${heads}${blanks}${cells}</div>
+    <p class="cal-foot">${tot ? `Weekends took <b>${Math.round(weekend / tot * 100)}%</b> of this month’s spending. Tap a day to see it.` : 'Days fill in as you spend.'}</p>`;
 }
 
 function renderPace(k, items, dim, dayNow, budget, prevItems) {
@@ -343,16 +520,27 @@ function renderUpcoming() {
 function renderYear() {
   const now = new Date(), months = [];
   for (let i = 11; i >= 0; i--) {
-    const k = monthKey(new Date(now.getFullYear(), now.getMonth() - i, 1));
-    months.push({ k, sum: sum(inMonth(k)) });
+    const k = monthKey(new Date(now.getFullYear(), now.getMonth() - i, 1)), items = inMonth(k);
+    const parts = {};
+    items.forEach(e => { parts[e.category] = (parts[e.category] || 0) + Number(e.amount); });
+    months.push({ k, sum: sum(items), parts });
   }
+  // colour the 5 biggest categories of the year, group the rest
+  const yearly = {};
+  months.forEach(m => Object.entries(m.parts).forEach(([c, v]) => { yearly[c] = (yearly[c] || 0) + v; }));
+  const top = Object.entries(yearly).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
   const max = Math.max(1, ...months.map(m => m.sum));
   $('#yearTotal').textContent = money(months.reduce((a, m) => a + m.sum, 0), { round: true });
   const el = $('#yearChart');
-  el.innerHTML = months.map((m, i) => `<button class="month-col${m.k === viewMonth ? ' current' : ''}" data-month="${m.k}" style="--i:${i}" title="${monthName(m.k)}: ${money(m.sum)}" aria-label="${monthName(m.k)}: ${money(m.sum)}">
+  el.innerHTML = months.map((m, i) => {
+    const rest = m.sum - top.reduce((a, c) => a + (m.parts[c] || 0), 0);
+    const segs = top.filter(c => m.parts[c]).map(c => `<i style="flex:${m.parts[c]};background:${vivid(cat(c).color)}"></i>`).join('') + (rest > 0 ? `<i style="flex:${rest}" class="rest"></i>` : '');
+    return `<button class="month-col${m.k === viewMonth ? ' current' : ''}" data-month="${m.k}" style="--i:${i}" title="${monthName(m.k)}: ${money(m.sum)}" aria-label="${monthName(m.k)}: ${money(m.sum)}">
       <span class="tip">${m.sum ? compact(m.sum) : '—'}</span>
-      <div class="month-track"><div class="month-bar" data-h="${m.sum ? Math.max(4, m.sum / max * 100) : 0}"></div></div>
-      <span>${monthName(m.k, { month: 'narrow' })}</span></button>`).join('');
+      <div class="month-track"><div class="month-bar" data-h="${m.sum ? Math.max(4, m.sum / max * 100) : 0}">${segs}</div></div>
+      <span>${monthName(m.k, { month: 'narrow' })}</span></button>`;
+  }).join('');
+  $('#yearLegend').innerHTML = top.map(c => `<span><i style="background:${vivid(cat(c).color)}"></i>${esc(cat(c).name)}</span>`).join('') + (Object.keys(yearly).length > 5 ? '<span><i class="rest"></i>Everything else</span>' : '');
   requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('.month-bar').forEach(b => b.style.height = b.dataset.h + '%')));
 }
 
@@ -380,6 +568,7 @@ function filteredExpenses() {
   const t = today(), thisM = t.slice(0, 7), lastM = shiftMonth(thisM, -1);
   const d90 = new Date(); d90.setDate(d90.getDate() - 89); const from90 = ymd(d90);
   return state.expenses.filter(e => {
+    if (dayFilter && e.date !== dayFilter) return false;
     if (period === 'month' && !e.date.startsWith(thisM)) return false;
     if (period === 'last' && !e.date.startsWith(lastM)) return false;
     if (period === '90' && e.date < from90) return false;
@@ -393,6 +582,9 @@ function filteredExpenses() {
 function renderActivity(opts) {
   fillSelects();
   const how = $('#sort').value, list = sortExpenses(filteredExpenses(), how);
+  const df = $('#dayFilter');
+  df.hidden = !dayFilter;
+  if (dayFilter) df.innerHTML = `<span>Showing ${fmtDate(dayFilter, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="link" data-clear-day="1">${icon('x')}Show all days</button>`;
   $('#activitySummary').innerHTML = `<span>${list.length} expense${list.length === 1 ? '' : 's'}</span><b>${money(sum(list))}</b>`;
   const box = $('#allTransactions');
   if (!list.length) {
@@ -426,10 +618,13 @@ function renderCategories(opts) {
       <b>${esc(c.name)}</b>
       <div class="spent">${money(spent, { round: true })}</div>
       <div class="sub">${b ? (spent > b ? `${money(spent - b, { round: true })} over ${money(b, { round: true })}` : `${money(b - spent, { round: true })} left of ${money(b, { round: true })}`) : `this month · ${count} total`}</div>
-      ${b ? `<div class="meter ${pct > 100 ? 'over' : pct > 85 ? 'warn' : ''}"><span data-w="${Math.min(100, pct)}" style="background:${vivid(c.color)}"></span></div>` : ''}
+      ${b ? `<div class="meter ${pct > 100 ? 'over' : pct >= alertAt() ? 'warn' : ''}"><span data-w="${Math.min(100, pct)}" style="background:${vivid(c.color)}"></span></div>` : ''}
     </button>`;
   }).join('') + `<button class="category-card add" id="addCatCard">${icon('plus')} New category</button>`;
   $('#categoryGrid').classList.toggle('stagger', !!opts.animate);
+  const have = new Set(state.categories.map(c => c.name.toLowerCase()));
+  const ideas = SUGGESTED_CATS.map((x, i) => [x, i]).filter(([x]) => !have.has(x[0].toLowerCase()));
+  $('#catSuggest').innerHTML = ideas.length ? `<span class="eyebrow">Add in one tap</span><div class="chips compact">${ideas.map(([x, i]) => `<button type="button" class="chip-opt" data-suggest="${i}">${icon('plus')}${x[1]} ${esc(x[0])}</button>`).join('')}</div>` : '';
   requestAnimationFrame(() => requestAnimationFrame(() => $$('#categoryGrid .meter span').forEach(s => s.style.width = s.dataset.w + '%')));
 }
 
@@ -441,6 +636,12 @@ function renderSettings() {
     f.elements.budget.value = s.budget || '';
   }
   syncSegmented($('#themeSeg'), 'theme', localStorage.getItem('pocket-theme') || 'system');
+  syncSegmented($('#alertSeg'), 'alert', String(alertAt()));
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  $('#notifyToggle').checked = !!s.notify && perm === 'granted';
+  $('#notifyHint').textContent = perm === 'unsupported' ? 'This browser can’t show notifications. On iPhone, add Pocket to your Home Screen first.'
+    : perm === 'denied' ? 'Notifications are blocked for Pocket. Allow them in your browser’s site settings.'
+    : 'Also show alerts as notifications on this device';
   $('#recurringList').innerHTML = state.recurring.length ? state.recurring.map(r => `<div class="rec-row">
       <div class="cat-icon" style="background:${cat(r.category).color}">${esc(cat(r.category).emoji)}</div>
       <div class="info"><b>${esc(r.name)} · ${money(r.amount)}</b><small>Day ${r.day} of every month · next ${fmtDate(nextDue(r), { day: 'numeric', month: 'short' })}</small></div>
@@ -556,8 +757,11 @@ function preview() {
 }
 // Suggest the category last used for a name.
 $('#expenseForm').elements.name.addEventListener('change', e => {
+  if (editing) return;
   const match = sortExpenses(state.expenses, 'new').find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
-  if (match && !editing) { formCat = match.category; formMethod = match.method || formMethod; renderFormChips(); }
+  if (match) { formCat = match.category; formMethod = match.method || formMethod; renderFormChips(); return; }
+  const g = guessCategory(e.target.value);
+  if (g) { formCat = g; renderFormChips(); }
 });
 $('#photo').addEventListener('change', e => {
   const file = e.target.files[0];
@@ -603,7 +807,8 @@ $('#expenseForm').addEventListener('submit', async e => {
   if (!ok) return;
   closeDialog($('#expenseDialog'));
   if (!wasEditing && view === 'home' && !entry.date.startsWith(viewMonth)) { viewMonth = entry.date.slice(0, 7) > monthKey(new Date()) ? monthKey(new Date()) : entry.date.slice(0, 7); render(); }
-  toast(wasEditing ? 'Expense updated' : repeat ? 'Added — and it will repeat monthly' : 'Expense added');
+  const heads = await checkAlerts();
+  toast((wasEditing ? 'Expense updated' : repeat ? 'Added, and it will repeat monthly' : 'Expense added') + (heads ? ' · ' + heads : ''));
 });
 
 /* ---------- detail ---------- */
@@ -655,7 +860,8 @@ $('#categoryForm').addEventListener('submit', async e => {
     else state.categories.push({ id: uid(), ...data });
   })) return;
   closeDialog($('#categoryDialog'));
-  toast(id ? 'Category updated' : 'Category created');
+  const heads = await checkAlerts();
+  toast((id ? 'Category updated' : 'Category created') + (heads ? ' · ' + heads : ''));
 });
 $('#deleteCategory').addEventListener('click', async () => {
   const id = editingCat;
@@ -677,6 +883,19 @@ document.addEventListener('click', async e => {
   if (!t) return;
   const d = t.dataset;
   if (t.matches('a[data-view]')) e.preventDefault();
+  if (d.view || d.go) dayFilter = '';
+  if (d.day) { dayFilter = d.day; period = 'all'; $('#search').value = ''; switchView('activity'); }
+  if (d.clearDay) { dayFilter = ''; render({ animate: true }); }
+  if (d.alert) {
+    const v = Number(d.alert);
+    syncSegmented($('#alertSeg'), 'alert', d.alert);
+    if (await commit(() => { state.settings.alertAt = v; })) { const heads = await checkAlerts(); toast(`Pocket will warn you at ${v}%` + (heads ? ' · ' + heads : '')); }
+  }
+  if (d.suggest) {
+    const [name, emoji] = SUGGESTED_CATS[Number(d.suggest)] || [];
+    if (name && !state.categories.some(c => c.name.toLowerCase() === name.toLowerCase())
+      && await commit(() => state.categories.push({ id: uid(), name, emoji, color: PALETTE[state.categories.length % PALETTE.length], budget: 0 }))) toast(`${name} added. Tap it to set a limit.`);
+  }
   if (d.view) switchView(d.view);
   if (d.go) {
     switchView(d.go);
@@ -732,7 +951,39 @@ $('#settingsForm').addEventListener('submit', async e => {
   const ok = await commit(() => {
     state.settings = { ...state.settings, name: f.elements.name.value.trim(), currency: f.elements.currency.value, budget: Math.max(0, Number(f.elements.budget.value) || 0) };
   });
-  if (ok) { document.activeElement?.blur(); toast('Settings saved'); }
+  if (ok) { document.activeElement?.blur(); const heads = await checkAlerts(); toast('Settings saved' + (heads ? ' · ' + heads : '')); }
+});
+
+$('#notifyToggle').addEventListener('change', async e => {
+  const on = e.target.checked;
+  if (on) {
+    if (!('Notification' in window)) { e.target.checked = false; toast('This browser can’t show notifications'); return; }
+    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (p !== 'granted') { e.target.checked = false; renderSettings(); toast(p === 'denied' ? 'Notifications are blocked for Pocket in your browser settings' : 'Notifications stay off for now'); return; }
+  }
+  if (!await commit(() => { state.settings.notify = on; })) return;
+  toast(on ? 'Done. Alerts will also show as notifications.' : 'Notifications off. Alerts still show in Pocket.');
+});
+
+/* ---------- quick add ---------- */
+function quickPreview() {
+  const p = parseQuick($('#quickInput').value);
+  const g = $('#quickGuess');
+  if (!p) { g.textContent = ''; return; }
+  const c = cat(guessCategory(p.name) || fallbackCategory());
+  g.textContent = `${c.emoji} ${c.name} · ${money(p.amount)}${p.date !== today() ? ' · yesterday' : ''}`;
+}
+$('#quickInput').addEventListener('input', quickPreview);
+$('#quickAdd').addEventListener('submit', async e => {
+  e.preventDefault();
+  const input = $('#quickInput'), p = parseQuick(input.value);
+  if (!p) { toast(input.value.trim() ? 'Add an amount too, like “chai 20”' : 'Type what you spent, like “swiggy 320”'); input.focus(); return; }
+  const category = guessCategory(p.name) || fallbackCategory();
+  const entry = { id: uid(), name: p.name || cat(category).name, amount: p.amount, date: p.date, category, method: p.method, note: '', photo: '', created: Date.now() };
+  if (!await commit(() => state.expenses.push(entry))) return;
+  input.value = ''; quickPreview();
+  const heads = await checkAlerts();
+  toast(`Added ${entry.name}, ${money(entry.amount)} in ${cat(category).name}` + (heads ? ' · ' + heads : ''), { label: 'Edit', run: () => openForm(state.expenses.find(x => x.id === entry.id)) });
 });
 
 /* ---------- theme ---------- */
@@ -792,7 +1043,7 @@ $('#restore').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!validBackup(data)) throw Error('Invalid backup');
     if (!confirm('Restore this backup? It will replace the expenses, categories and settings currently on this device.')) return;
-    const settings = data.settings ? { name: data.settings.name, currency: data.settings.currency, budget: data.settings.budget } : state.settings;
+    const settings = data.settings ? { name: data.settings.name, currency: data.settings.currency, budget: data.settings.budget, alertAt: Number.isFinite(data.settings.alertAt) ? data.settings.alertAt : undefined } : state.settings;
     Object.keys(settings).forEach(k => settings[k] === undefined && delete settings[k]);
     if (await commit(() => { state = normalize({ categories: data.categories, expenses: data.expenses, recurring: data.recurring || [], settings }); })) toast('Backup restored');
   } catch {
@@ -821,8 +1072,10 @@ switchView(location.hash.slice(1) || 'home', false);
     const stored = await readDB();
     if (stored) state = normalize(stored);
     else if (localStorage.getItem('pocket-data-v1')) await save();
-    await runRecurring();
+    const logged = await runRecurring();
     switchView(view, false);
+    const heads = await checkAlerts();
+    if (logged || heads) toast([logged, heads].filter(Boolean).join(' · '));
   } catch {
     toast('Storage unavailable in this browser.');
   } finally {
@@ -833,6 +1086,8 @@ switchView(location.hash.slice(1) || 'home', false);
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !db) return;
   $('#today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  await runRecurring();
+  const logged = await runRecurring();
   render();
+  const heads = await checkAlerts();
+  if (logged || heads) toast([logged, heads].filter(Boolean).join(' · '));
 });

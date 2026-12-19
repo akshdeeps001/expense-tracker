@@ -78,6 +78,14 @@
 
       <!-- OVERVIEW -->
       <section id="homeView" class="view" aria-labelledby="pageTitle">
+        <form class="quick" id="quickAdd" autocomplete="off">
+          <span class="quick-mark" aria-hidden="true">₹</span>
+          <label class="sr" for="quickInput">Quick add an expense</label>
+          <input id="quickInput" name="q" placeholder="Type it like a text: swiggy 320, uber 180 yesterday" enterkeyhint="done">
+          <span class="quick-guess" id="quickGuess" aria-live="polite"></span>
+          <button class="btn primary" type="submit"><span>Add</span><kbd>↵</kbd></button>
+        </form>
+        <div class="alert-strip" id="alertStrip" role="status" aria-live="polite"></div>
         <div class="bento">
           <article class="card hero">
             <div class="hero-top">
@@ -94,15 +102,32 @@
                 <div class="amount" id="total">0</div>
                 <div class="budget-line" id="budgetLine"></div>
                 <div class="meter" id="budgetMeter" hidden><span></span></div>
+                <div class="forecast" id="forecast" hidden></div>
               </div>
               <div class="hero-chart" id="paceChart" aria-hidden="true"></div>
             </div>
             <div class="hero-legend" id="paceLegend"></div>
           </article>
 
+          <article class="card limits">
+            <div class="card-head">
+              <div><span class="eyebrow">Your limits</span><h2>Budget check</h2></div>
+              <button class="link" data-go="categories">Edit limits</button>
+            </div>
+            <div id="limits"></div>
+          </article>
+
           <article class="card where">
             <div class="card-head"><div><span class="eyebrow">The big picture</span><h2>Where it goes</h2></div></div>
             <div id="breakdown" class="breakdown"></div>
+          </article>
+
+          <article class="card calendar">
+            <div class="card-head">
+              <div><span class="eyebrow">Day by day</span><h2>Spending calendar</h2></div>
+              <span class="cal-key" aria-hidden="true">less<i></i><i></i><i></i><i></i>more</span>
+            </div>
+            <div id="calendar"></div>
           </article>
 
           <article class="card stats">
@@ -124,6 +149,7 @@
               <strong class="big-num" id="yearTotal"></strong>
             </div>
             <div class="year-chart" id="yearChart"></div>
+            <div class="year-legend" id="yearLegend"></div>
           </article>
 
           <article class="card recent">
@@ -158,6 +184,7 @@
             <button id="export" class="btn outline"><svg class="ic"><use href="#i-down"/></svg>CSV</button>
           </div>
         </div>
+        <div class="day-filter" id="dayFilter" hidden></div>
         <div class="summary-bar" id="activitySummary"></div>
         <div id="allTransactions"></div>
       </section>
@@ -169,6 +196,7 @@
           <button class="btn primary" id="newCategory"><svg class="ic"><use href="#i-plus"/></svg>New category</button>
         </div>
         <div id="categoryGrid" class="category-grid"></div>
+        <div class="suggest" id="catSuggest"></div>
       </section>
 
       <!-- SETTINGS -->
@@ -188,6 +216,18 @@
               </div>
               <button class="btn primary" type="submit">Save changes</button>
             </form>
+          </article>
+
+          <article class="card" id="alertsSection">
+            <div class="card-head"><div><span class="eyebrow">Heads up</span><h2>Spending alerts</h2></div></div>
+            <p class="muted small">Pocket warns you when a budget gets close to its limit, and again when you cross it. Set limits in Profile &amp; budget and on each category in Budgets.</p>
+            <span class="field-label">Warn me at</span>
+            <div class="segmented wide" id="alertSeg" role="radiogroup" aria-label="Warn me at">
+              <button data-alert="70" role="radio">70%</button>
+              <button data-alert="80" role="radio">80%</button>
+              <button data-alert="90" role="radio">90%</button>
+            </div>
+            <label class="switch"><input type="checkbox" id="notifyToggle"><span class="track"></span><span><b>Phone notifications</b><small id="notifyHint">Also show alerts as notifications on this device</small></span></label>
           </article>
 
           <article class="card">
